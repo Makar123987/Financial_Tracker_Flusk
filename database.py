@@ -1,8 +1,10 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
+from os import environ
 
-engine = create_engine('sqlite:///financial_tracker.db')
+DATABASE_URL = environ["DATABASE_URL"]
+engine = create_engine(DATABASE_URL)
 db_session = scoped_session(sessionmaker(autocommit=False,
                                          autoflush=False,
                                          bind=engine))
