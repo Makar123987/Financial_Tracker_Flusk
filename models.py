@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, REAL, Enum
+from sqlalchemy import Column, Integer, String, Date, Numeric, Enum, ForeignKey
 from database import Base
 
 class User(Base):
@@ -7,10 +7,8 @@ class User(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String(50))
     surname = Column(String(50))
-    password = Column(String(255))
-    email = Column(String(120), unique=True)
-    birth_date = Column(DateTime)
-    country = Column(String(50), nullable=True)
+    password = Column(String(255), nullable=False)
+    email = Column(String(120), nullable=False, unique=True)
 
     def __repr__(self):
         """Return a readable representation of the user."""
@@ -20,8 +18,12 @@ class Catgeory(Base):
     """Store a system or user-owned transaction category."""
     __tablename__ = 'category'
     id = Column(Integer, primary_key=True)
-    name = Column(String(50))
-    owner = Column(Integer)
+    name = Column(String(50), nullable=False)
+    owner = Column(
+        Integer,
+        ForeignKey("user.id"),
+        nullable=False,
+    )
 
     def __repr__(self):
         """Return a readable representation of the category."""
@@ -34,11 +36,19 @@ class Transaction(Base):
     __tablename__ = 'transaction'
     id = Column(Integer, primary_key=True)
     description = Column(String(100))
-    category = Column(Integer)
-    amount = Column(REAL)
-    date = Column(String)
-    owner = Column(Integer)
-    type = Column(Integer)
+    category = Column(
+        Integer,
+        ForeignKey("category.id"),
+        nullable=False,
+    )
+    amount = Column(Numeric( 1000, 2), nullable=False)
+    date = Column(Date, nullable=False)
+    owner = Column(
+        Integer,
+        ForeignKey("user.id"),
+        nullable=False,
+    )
+    type = Column(Integer, nullable=False)
 
     def __repr__(self):
         """Return a readable representation of the transaction."""

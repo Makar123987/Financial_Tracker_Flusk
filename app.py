@@ -1,3 +1,4 @@
+from models import Transaction
 from required_modules import *
 from services import available_categories, checked_category_id, current_balance, wrapped_site_case
 
@@ -83,40 +84,65 @@ def get_all_category():
         db_session.commit()
         return redirect('/category')
 
-@app.route('/category/<category_id>', methods=['GET', 'POST'])
+@app.route('/category/<int:category_id>', methods=['GET', 'POST'])
 @wrapped_site_case
 def get_category(category_id):
     """Show or update a category and its transactions."""
-    if 'user_id' in session:
-        init_db()
-        current_category = db_session.execute(select(models.Catgeory).filter_by(id=category_id)).scalars().first()
-        if request.method == 'GET':
-            transactions = list(db_session.execute(select(models.Transaction).filter_by(category=category_id,owner=session["user_id"])).scalars())
-            return render_template('one_category.html', category=current_category, transactions=transactions, user=session["user_id"])
-        else:
-            category_name = request.form["category_name"]
-            if current_category.owner == session["user_id"]:
-                current_category.name = category_name
-                db_session.commit()
-            return redirect(f'/category/{category_id}')
-
+    current_category = db_session.execute(select(models.Catgeory).filter_by(id=category_id)).scalars().first()
+    if request.method == 'GET':
+        transactions = list(db_session.execute(select(models.Transaction).filter_by(category=category_id,owner=session["user_id"])).scalars())
+        return render_template('one_category.html', category=current_category, transactions=transactions, user=session["user_id"])
     else:
-        return redirect('/login')
+        category_name = request.form["category_name"]
+        if current_category.owner == session["user_id"]:
+            current_category.name = category_name
+            db_session.commit()
+        return redirect(f'/category/{category_id}')
 
-@app.route('/category/<category_id>/delete', methods=['GET','POST'])
+@app.route('/category/<int:category_id>/delete', methods=['GET','POST'])
 @wrapped_site_case
-def delete_category(category_id):
+def delete_category(category_id, confirmation=None):
     """Delete a category owned by the current user."""
-    if 'user_id' in session:
-        init_db()
+    if request.form.get("confirmation") != 'yes':
+        try:
+            category = db_session.execute(
+            select(models.Catgeory).filter_by(id=category_id, owner=session['user_id'])).scalars().first()
+            db_session.delete(category)
+            db_session.commit()
+            return redirect("/category")
+        except exc.IntegrityError:
+            db_session.rollback()
+            return render_template(
+                "error_template.html",
+                error_title="At your category are already existing transactions",
+                error_data="Are you sure you want to delete your category? If you are sure then press buton delete.\n (by deleting category transactions will move to the next category but if no more categories exist all transactions will be deleted)",
+                confirmation_url=f"/category/{category_id}/delete",
+                confirmation_label="Delete category",
+                return_url=f"/category/{category_id}",
+                return_label="Cancel",
+                )
+    else:
+        categories_id_by_user = db_session.execute(
+            select(models.Catgeory.id).filter_by(owner=session['user_id'])).scalars().all()
+        transactions = db_session.execute(
+            select(models.Transaction).filter_by(category=category_id, owner=session["user_id"])).scalars().all()
         category = db_session.execute(
-        select(models.Catgeory).filter_by(id=category_id, owner=session['user_id'])).scalars().first()
+            select(models.Catgeory).filter_by(id=category_id, owner=session['user_id'])).scalars().first()
+
+        for c_id in categories_id_by_user:
+            if c_id != category_id:
+                new_tran_c_id = c_id
+                for transaction in transactions:
+                    transaction.category = new_tran_c_id
+                break
+        else:
+            for transaction in transactions:
+                db_session.delete(transaction)
+            db_session.commit()
+
         db_session.delete(category)
         db_session.commit()
         return redirect("/category")
-    else:
-        return redirect("/login")
-
 
 @app.route('/transactions', methods=['GET'])
 @wrapped_site_case
@@ -166,15 +192,23 @@ def get_transaction(transaction_id):
         return redirect(f'/transactions/{transaction_id}')
 
 
-@app.route('/transactions/<transaction_id>/delete', methods=['GET','POST'])
+@app.route('/transactions/<int:transaction_id>/delete', methods=['GET','POST'])
 @wrapped_site_case
 def delete_transaction(transaction_id):
     """Delete a transaction owned by the current user."""
-    transaction = db_session.execute(
-    select(models.Transaction).filter_by(id=transaction_id, owner=session['user_id'])).scalars().first()
-    db_session.delete(transaction)
-    db_session.commit()
-    return redirect("/transactions")
+    if request.method == 'GET':
+
+        transaction = db_session.execute(
+        select(models.Transaction).filter_by(id=transaction_id, owner=session['user_id'])).scalars().first()\
+
+        if transaction is None:
+            abort(404)
+
+        db_session.delete(transaction)
+        db_session.commit()
+        return redirect("/transactions")
+    if request.method == 'POST':
+        return redirect(f'/transactions/{transaction_id}')
 
 
 @app.route('/income', methods=['GET', 'POST'])
@@ -186,9 +220,10 @@ def get_all_income():
         categories = available_categories()
         return render_template("dashboard.html", transactions=transactions, view_mode='income', date=datetime.now(), categories=categories, category_names={c.id: c.name for c in categories}, balance=current_balance())
     else:
+        try:
             transaction_description = request.form['description']
             transaction_category = checked_category_id(request.form['category'])
-            transaction_amount = request.form['amount']
+            transaction_amount = Decimal(request.form["amount"])
             transaction_date = request.form['date']
             transaction_owner = session['user_id']
             transaction_type = INCOME
@@ -196,6 +231,16 @@ def get_all_income():
             db_session.add(new_category)
             db_session.commit()
             return redirect('/income')
+        except exc.DataError:
+            db_session.rollback()
+            return render_template(
+                "error_template.html",
+                error_title="Unable to create new transaction",
+                error_data="You cannot insert to big number in amount(we all now you are not so rich)",
+                error_code=409,
+                return_url="/transactions",
+                return_label="Back to transactions",
+            ), 409
 
 
 @app.route('/spend', methods=['GET', 'POST'])
@@ -207,6 +252,7 @@ def get_all_spend():
         categories = available_categories()
         return render_template("dashboard.html", transactions=transactions, view_mode='spend', date=datetime.now(), categories=categories, category_names={c.id: c.name for c in categories}, balance=current_balance())
     else:
+        try:
             transaction_description = request.form['description']
             transaction_category = checked_category_id(request.form['category'])
             transaction_amount = request.form['amount']
@@ -217,6 +263,16 @@ def get_all_spend():
             db_session.add(new_category)
             db_session.commit()
             return redirect('/spend')
+        except exc.DataError:
+            db_session.rollback()
+            return render_template(
+                "error_template.html",
+                error_title="Unable to create new transaction",
+                error_data="You cannot insert to big number in amount (we all now you are not so rich)",
+                error_code=409,
+                return_url="/transactions",
+                return_label="Back to transactions",
+            ), 409
 
 
 if __name__ == '__main__':
