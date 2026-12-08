@@ -15,9 +15,27 @@
   <h1 id="error-title">{{ error_title | default('Something went wrong') }}</h1>
   <p class="error-message" role="alert">{{ error_data | default('We could not complete your request. Please try again.') }}</p>
   <div class="actions">
-    <a class="button" href="{{ return_url | default('/') }}">{{ return_label | default('Back to home') }}</a>
-    {% if return_url | default('/') != '/' %}<a class="button secondary" href="/">Home</a>{% endif %}
-    {% if return_url | default('/') == '/register' %}<a class="button secondary" href="/login">Log in</a>{% endif %}
+    {% if confirmation_url %}
+      <form action="{{ confirmation_url }}" method="post">
+        <input type="hidden" name="confirmation" value="yes">
+        <button class="danger" type="submit">
+          {{ confirmation_label | default('Confirm') }}
+        </button>
+      </form>
+    {% endif %}
+
+    <a class="button secondary" href="{{ return_url | default('/') }}">
+      {{ return_label | default('Back to home') }}
+    </a>
+
+    {% if return_url | default('/') != '/' %}
+      <a class="button secondary" href="/">Home</a>
+    {% endif %}
+
+    {% if return_url | default('/') == '/register' %}
+      <a class="button secondary" href="/login">Log in</a>
+    {% endif %}
+  </div>
   </div>
 </section>
 {% endblock %}

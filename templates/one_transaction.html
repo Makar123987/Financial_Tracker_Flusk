@@ -1,16 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Transaction {{ transaction.id }}{% endblock %}
+{% block head %}
+<style>
+  .transaction-type { border: 0; min-width: 0; margin: 0 0 17px; padding: 0; }
+  .transaction-type legend { padding: 0; margin-bottom: 7px; color: #283c5c; font-size: 15px; font-weight: 700; }
+  .transaction-type-options { display: flex; flex-wrap: wrap; gap: 12px; }
+  .transaction-type-option { display: flex; flex: 1 1 140px; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+  .transaction-type-option.income { color: var(--blue); }
+  .transaction-type-option.spend { color: #b42335; }
+  .transaction-type-option input[type="radio"] { appearance: none; flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin: 0; padding: 0; border: 2px solid currentColor; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; }
+  .transaction-type-option input[type="radio"]:checked { background-color: currentColor; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-position: center; background-repeat: no-repeat; background-size: 80%; }
+  .transaction-type-option input[type="radio"]:focus-visible { outline: 3px solid #1749b1; outline-offset: 3px; }
+  .transaction-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: 22px; align-items: start; }
+  .transaction-detail-layout .form-card, .transaction-navigation { width: 100%; margin-bottom: 0; }
+  .transaction-detail-layout .form-card { max-width: none; }
+  .transaction-navigation p { margin: 4px 0 16px; }
+  .transaction-navigation-links { display: grid; gap: 10px; }
+  .transaction-navigation-links .button { min-height: 48px; width: 100%; }
+  @media (max-width: 760px) { .transaction-detail-layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (forced-colors: active) { .transaction-type-option input[type="radio"] { appearance: auto; } }
+</style>
+{% endblock %}
 {% block content %}
-<a class="back" href="/transactions">&larr; All transactions</a>
 <p class="eyebrow">Transaction details</p><h1>Edit transaction</h1><p class="subtitle">Update the details for transaction #{{ transaction.id }}.</p>
+<div class="transaction-detail-layout">
 <section class="card form-card">
   <form action="/transactions/{{ transaction.id }}" method="post">
     <div class="field"><label for="transaction_description">Description</label><input type="text" id="transaction_description" name="transaction_description" value="{{ transaction.description }}"></div>
     <div class="field"><label for="transaction_category">Category</label><select id="transaction_category" name="transaction_category" required><option value="">Choose a category</option>{% for category in categories %}<option value="{{ category.id }}" {% if category.id == transaction.category %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select>{% if not categories %}<p class="muted">No categories available. <a href="/category">Create a category</a> first.</p>{% endif %}</div>
     <div class="form-grid"><div class="field"><label for="transaction_amount">Amount</label><input type="text" id="transaction_amount" name="transaction_amount" value="{{ transaction.amount }}"></div><div class="field"><label for="transaction_date">Date</label><input type="date" id="transaction_date" name="transaction_date" value="{{ transaction.date }}"></div></div>
-    <div class="field"><label for="transaction_type">Type</label><input type="text" id="transaction_type" name="transaction_type" value="{{ transaction.type }}"></div>
+    <fieldset class="field transaction-type">
+      <legend>Type <span aria-hidden="true">*</span></legend>
+      <div class="transaction-type-options">
+        <label class="transaction-type-option income" for="transaction_type_income">
+          <span>Income</span>
+          <input type="radio" id="transaction_type_income" name="transaction_type" value="1" {% if transaction.type == 1 %}checked{% endif %} required>
+        </label>
+        <label class="transaction-type-option spend" for="transaction_type_spend">
+          <span>Spend</span>
+          <input type="radio" id="transaction_type_spend" name="transaction_type" value="2" {% if transaction.type == 2 %}checked{% endif %} required>
+        </label>
+      </div>
+    </fieldset>
     <button type="submit">Save changes</button>
   </form>
   <form action="/transactions/{{ transaction.id }}/delete" method="post" style="margin-top:12px"><input class="danger" type="submit" value="Delete transaction"></form>
 </section>
+<nav class="card transaction-navigation" aria-label="Transaction lists">
+  <h2>Return to</h2>
+  <p class="muted">Choose a transaction list.</p>
+  <div class="transaction-navigation-links">
+    <a class="button secondary" href="{{ url_for('get_all_transactions') }}">All transactions</a>
+    <a class="button secondary" href="{{ url_for('get_all_income') }}">Income</a>
+    <a class="button secondary" href="{{ url_for('get_all_spend') }}">Spend</a>
+  </div>
+</nav>
+</div>
+<section class="card balance-card"><div><h2>Current balance</h2><p class="muted">Total income minus total spending across all your transactions.</p></div><strong class="balance {% if balance < 0 %}negative{% elif balance > 0 %}positive{% endif %}">{{ '%.2f'|format(balance) }}</strong></section>
 {% endblock %}

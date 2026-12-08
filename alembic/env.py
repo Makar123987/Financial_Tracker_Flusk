@@ -4,14 +4,24 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+from os import environ
 
 # Alembic Config
 config = context.config
 
+database_url = environ["DATABASE_URL"]
+
+#changing the database to postgresql
+if database_url:
+    config.set_main_option(
+        "sqlalchemy.url",
+        database_url.replace("%", "%%"),
+    )
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Метаданные твоих моделей
+# Metadates of the models
 from models import Base
 target_metadata = Base.metadata
 
