@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Numeric, Enum, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, Numeric, Enum, ForeignKey, CheckConstraint
 from database import Base
 
 class User(Base):
@@ -18,7 +18,12 @@ class Catgeory(Base):
     """Store a system or user-owned transaction category."""
     __tablename__ = 'category'
     id = Column(Integer, primary_key=True)
-    name = Column(String(50), nullable=False)
+    name = Column(String(50),
+                  CheckConstraint(
+                      "length(trim(name)) > 0",
+                      name="ck_category_name_not_empty",
+                  ),
+                  nullable=False, )
     owner = Column(
         Integer,
         ForeignKey("user.id"),

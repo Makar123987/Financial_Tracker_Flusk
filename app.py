@@ -77,9 +77,17 @@ def get_all_category():
         data_system = list(db_session.execute(select(models.Catgeory).filter_by(owner=1)).scalars())
         return render_template("all_category.html", user_categories=data, system_categories=data_system)
     else:
-        category_name = request.form['category_name']
-        category_owner = session['user_id']
-        new_category = models.Catgeory(name=category_name, owner=category_owner)
+        category_name = request.form.get('category_name', 'Unnamed_category').strip()
+        if not category_name:
+            return render_template(
+                "error_template.html",
+                error_title="Category name cannot be empty",
+                error_data="Your category has no name",
+                error_code=400,
+                return_url="/category",
+                return_label="Back to categories",
+            ), 409
+        new_category = models.Catgeory(name=category_name, owner=session['user_id'])
         db_session.add(new_category)
         db_session.commit()
         return redirect('/category')
@@ -93,7 +101,16 @@ def get_category(category_id):
         transactions = list(db_session.execute(select(models.Transaction).filter_by(category=category_id,owner=session["user_id"])).scalars())
         return render_template('one_category.html', category=current_category, transactions=transactions, user=session["user_id"])
     else:
-        category_name = request.form["category_name"]
+        category_name = request.form.get("category_name", "Unnamed_category").strip()
+        if not category_name:
+            return render_template(
+                "error_template.html",
+                error_title="Category name cannot be empty",
+                error_data="Your category has no name",
+                error_code=400,
+                return_url="/category",
+                return_label="Back to categories",
+            ), 409
         if current_category.owner == session["user_id"]:
             current_category.name = category_name
             db_session.commit()
@@ -169,14 +186,21 @@ def get_all_transactions():
     return render_template("dashboard.html", transactions=transactions, view_mode="all", aggregated_data=aggregated_data, category_names=categories, balance=current_balance())
 
 
-@app.route('/transactions/<transaction_id>', methods=['GET', 'POST'])
+@app.route('/transactions/<int:transaction_id>', methods=['GET', 'POST'])
 @wrapped_site_case
 def get_transaction(transaction_id):
     """Show or update a transaction owned by the current user."""
     if request.method == 'GET':
         transaction = db_session.execute(
             select(models.Transaction).filter_by(id=transaction_id, owner=session['user_id'])).scalars().first()
-        return render_template("one_transaction.html", transaction=transaction, categories=available_categories())
+        if transaction is None:
+            abort(404)
+        return render_template(
+            "one_transaction.html",
+            transaction=transaction,
+            categories=available_categories(),
+            balance=current_balance(),
+        )
 
     else:
         data = request.form
@@ -192,23 +216,19 @@ def get_transaction(transaction_id):
         return redirect(f'/transactions/{transaction_id}')
 
 
-@app.route('/transactions/<int:transaction_id>/delete', methods=['GET','POST'])
+@app.route('/transactions/<int:transaction_id>/delete', methods=['POST'])
 @wrapped_site_case
 def delete_transaction(transaction_id):
     """Delete a transaction owned by the current user."""
-    if request.method == 'GET':
+    transaction = db_session.execute(
+        select(models.Transaction).filter_by(id=transaction_id, owner=session['user_id'])
+    ).scalars().first()
+    if transaction is None:
+        abort(404)
 
-        transaction = db_session.execute(
-        select(models.Transaction).filter_by(id=transaction_id, owner=session['user_id'])).scalars().first()\
-
-        if transaction is None:
-            abort(404)
-
-        db_session.delete(transaction)
-        db_session.commit()
-        return redirect("/transactions")
-    if request.method == 'POST':
-        return redirect(f'/transactions/{transaction_id}')
+    db_session.delete(transaction)
+    db_session.commit()
+    return redirect('/transactions')
 
 
 @app.route('/income', methods=['GET', 'POST'])
@@ -223,7 +243,8 @@ def get_all_income():
         try:
             transaction_description = request.form['description']
             transaction_category = checked_category_id(request.form['category'])
-            transaction_amount = Decimal(request.form["amount"])
+            transaction_amount = Decimal(
+                request.form["amount"] if  request.form["amount"].isdigit() else int(0))
             transaction_date = request.form['date']
             transaction_owner = session['user_id']
             transaction_type = INCOME

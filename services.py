@@ -7,7 +7,7 @@ def available_categories():
         (models.Catgeory.owner == session['user_id']) | (models.Catgeory.owner == 1)
     ).order_by(models.Catgeory.name)).scalars())
 
-def checked_category_id(value):
+def checked_category_id(value:int):
     """Return a category ID only if the current user can use it."""
     category_id = int(value) if value.isdigit() else None
     if category_id not in {category.id for category in available_categories()}:
