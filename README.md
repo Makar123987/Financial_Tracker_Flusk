@@ -27,7 +27,7 @@ Financial Tracker is a personal finance web application for recording income and
 - Delete a category. If it contains transactions, the application provides a confirmation flow: transactions are moved to another user category when available, or deleted if no other user category exists.
 - Use available system categories alongside your own categories.
 
-### 1. Clone the repository
+### Clone the repository
 
 ```bash
 git clone https://github.com/Makar123987/Financial_Tracker_Flusk.git
