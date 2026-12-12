@@ -25,7 +25,7 @@ def wrapped_site_case(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
         if 'user_id' in session:
-            init_db()
+
             return func(*args, **kwargs)
         else:
             return redirect('/login')
